@@ -6,11 +6,11 @@
 //   2. Prefix-Fullness & Bucket-Prefix-Packing Invariant:
 //      - Within any bucket (and overflow), no Empty slot precedes an Occupied slot.
 //      - If key `k` is stored at level `j` (or overflow), every slot in bucket
-//        `BucketIdx(i, k)` for all earlier levels `i < j` is Occupied and != `k`.
+//        `BucketIdx(i, |t.levels[i]|, k)` for all earlier levels `i < j` is Occupied and != `k`.
 //   3. No-Reordering Monotonicity: `Insert(k, v)` never moves or empties any
 //      previously occupied slot holding a different key.
 //   4. Early-Termination Soundness: `Lookup(k)` may safely stop and return `None`
-//      as soon as it encounters an `Empty` slot in `BucketIdx(i, k)`.
+//      as soon as it encounters an `Empty` slot in `BucketIdx(i, |t.levels[i]|, k)`.
 //
 // Verify with: dafny verify spec/invariants.dfy
 
@@ -28,30 +28,19 @@ module FunnelHashingSpec {
     nonNeg % numBuckets
   }
 
+  // Each level is a sequence of buckets, and each bucket has length `beta`.
+  // Representing levels as `seq<seq<seq<Slot>>>` avoids nonlinear index arithmetic in Z3.
   datatype FunnelTable = FunnelTable(
-    beta: nat,                // slots per bucket (e.g., 4 or 8)
-    levels: seq<seq<Slot>>,   // geometric levels: each level has numBuckets * beta slots
-    overflow: seq<Slot>       // bottom overflow array
+    beta: nat,
+    levels: seq<seq<seq<Slot>>>,
+    overflow: seq<Slot>
   )
 
   ghost predicate WellFormed(t: FunnelTable) {
     t.beta > 0 &&
     (forall l :: 0 <= l < |t.levels| ==>
-      |t.levels[l]| > 0 && |t.levels[l]| % t.beta == 0)
-  }
-
-  function NumBuckets(t: FunnelTable, l: nat): nat
-    requires WellFormed(t) && l < |t.levels|
-    ensures NumBuckets(t, l) > 0
-  {
-    |t.levels[l]| / t.beta
-  }
-
-  function BucketStart(t: FunnelTable, l: nat, key: int): nat
-    requires WellFormed(t) && l < |t.levels|
-    ensures BucketStart(t, l, key) + t.beta <= |t.levels[l]|
-  {
-    BucketIdx(l, NumBuckets(t, l), key) * t.beta
+      |t.levels[l]| > 0 &&
+      (forall b :: 0 <= b < |t.levels[l]| ==> |t.levels[l][b]| == t.beta))
   }
 
   ghost predicate SlotHasKey(s: Slot, k: int) {
@@ -61,20 +50,19 @@ module FunnelHashingSpec {
   ghost predicate BucketFullWithoutKey(t: FunnelTable, l: nat, k: int)
     requires WellFormed(t) && l < |t.levels|
   {
-    var start := BucketStart(t, l, k);
+    var b := BucketIdx(l, |t.levels[l]|, k);
     forall off :: 0 <= off < t.beta ==>
-      t.levels[l][start + off].Occupied? && t.levels[l][start + off].key != k
+      t.levels[l][b][off].Occupied? && t.levels[l][b][off].key != k
   }
 
-  // Every occupied slot at level l resides inside the bucket dictated by BucketIdx(l, key).
+  // Every occupied slot at level l resides in the bucket dictated by BucketIdx(l, |levels[l]|, key).
   ghost predicate CorrectBucketPlacement(t: FunnelTable)
     requires WellFormed(t)
   {
-    forall l, idx ::
-      (0 <= l < |t.levels| && 0 <= idx < |t.levels[l]| && t.levels[l][idx].Occupied?) ==>
-      (var k := t.levels[l][idx].key;
-       var start := BucketStart(t, l, k);
-       start <= idx < start + t.beta)
+    forall l, b, off ::
+      (0 <= l < |t.levels| && 0 <= b < |t.levels[l]| && 0 <= off < t.beta &&
+       t.levels[l][b][off].Occupied?) ==>
+      b == BucketIdx(l, |t.levels[l]|, t.levels[l][b][off].key)
   }
 
   // Prefix-Fullness & Bucket-Prefix-Packing Invariant.
@@ -83,20 +71,19 @@ module FunnelHashingSpec {
   {
     // 1. Within every bucket, no Empty slot precedes an Occupied slot.
     (forall l, b, o1, o2 ::
-      (0 <= l < |t.levels| && 0 <= b < NumBuckets(t, l) &&
+      (0 <= l < |t.levels| && 0 <= b < |t.levels[l]| &&
        0 <= o1 < o2 < t.beta &&
-       t.levels[l][b * t.beta + o2].Occupied?) ==>
-      t.levels[l][b * t.beta + o1].Occupied?) &&
+       t.levels[l][b][o2].Occupied?) ==>
+      t.levels[l][b][o1].Occupied?) &&
     // 2. Any key at level j implies every earlier level i < j has a full bucket for that key.
-    (forall j, idx ::
-      (0 <= j < |t.levels| && 0 <= idx < |t.levels[j]| && t.levels[j][idx].Occupied?) ==>
-      (var k := t.levels[j][idx].key;
-       forall i :: 0 <= i < j ==> BucketFullWithoutKey(t, i, k))) &&
+    (forall j, b, off ::
+      (0 <= j < |t.levels| && 0 <= b < |t.levels[j]| && 0 <= off < t.beta &&
+       t.levels[j][b][off].Occupied?) ==>
+      (forall i :: 0 <= i < j ==> BucketFullWithoutKey(t, i, t.levels[j][b][off].key))) &&
     // 3. Any key in overflow implies all funnel levels have full buckets for that key.
     (forall idx ::
       (0 <= idx < |t.overflow| && t.overflow[idx].Occupied?) ==>
-      (var k := t.overflow[idx].key;
-       forall i :: 0 <= i < |t.levels| ==> BucketFullWithoutKey(t, i, k))) &&
+      (forall i :: 0 <= i < |t.levels| ==> BucketFullWithoutKey(t, i, t.overflow[idx].key))) &&
     // 4. Overflow itself is prefix-packed.
     (forall a, b ::
       (0 <= a < b < |t.overflow| && t.overflow[b].Occupied?) ==>
@@ -107,21 +94,22 @@ module FunnelHashingSpec {
   ghost predicate KeyUniqueness(t: FunnelTable)
     requires WellFormed(t)
   {
-    (forall l1, i1, l2, i2 ::
-      (0 <= l1 < |t.levels| && 0 <= i1 < |t.levels[l1]| &&
-       0 <= l2 < |t.levels| && 0 <= i2 < |t.levels[l2]| &&
-       t.levels[l1][i1].Occupied? && t.levels[l2][i2].Occupied? &&
-       t.levels[l1][i1].key == t.levels[l2][i2].key) ==>
-      (l1 == l2 && i1 == i2)) &&
+    (forall l1, b1, o1, l2, b2, o2 ::
+      (0 <= l1 < |t.levels| && 0 <= b1 < |t.levels[l1]| && 0 <= o1 < t.beta &&
+       0 <= l2 < |t.levels| && 0 <= b2 < |t.levels[l2]| && 0 <= o2 < t.beta &&
+       t.levels[l1][b1][o1].Occupied? && t.levels[l2][b2][o2].Occupied? &&
+       t.levels[l1][b1][o1].key == t.levels[l2][b2][o2].key) ==>
+      (l1 == l2 && b1 == b2 && o1 == o2)) &&
     (forall i1, i2 ::
       (0 <= i1 < |t.overflow| && 0 <= i2 < |t.overflow| &&
        t.overflow[i1].Occupied? && t.overflow[i2].Occupied? &&
        t.overflow[i1].key == t.overflow[i2].key) ==>
       i1 == i2) &&
-    (forall l, i1, i2 ::
-      (0 <= l < |t.levels| && 0 <= i1 < |t.levels[l]| && 0 <= i2 < |t.overflow| &&
-       t.levels[l][i1].Occupied? && t.overflow[i2].Occupied?) ==>
-      t.levels[l][i1].key != t.overflow[i2].key)
+    (forall l, b, off, oi ::
+      (0 <= l < |t.levels| && 0 <= b < |t.levels[l]| && 0 <= off < t.beta &&
+       0 <= oi < |t.overflow| &&
+       t.levels[l][b][off].Occupied? && t.overflow[oi].Occupied?) ==>
+      t.levels[l][b][off].key != t.overflow[oi].key)
   }
 
   ghost predicate Valid(t: FunnelTable) {
@@ -134,8 +122,10 @@ module FunnelHashingSpec {
   ghost predicate HasPair(t: FunnelTable, k: int, v: int)
     requires WellFormed(t)
   {
-    (exists l, idx :: 0 <= l < |t.levels| && 0 <= idx < |t.levels[l]| && t.levels[l][idx] == Occupied(k, v)) ||
-    (exists idx :: 0 <= idx < |t.overflow| && t.overflow[idx] == Occupied(k, v))
+    (exists l, b, off ::
+      0 <= l < |t.levels| && 0 <= b < |t.levels[l]| && 0 <= off < t.beta &&
+      t.levels[l][b][off] == Occupied(k, v)) ||
+    (exists oi :: 0 <= oi < |t.overflow| && t.overflow[oi] == Occupied(k, v))
   }
 
   ghost predicate HasKey(t: FunnelTable, k: int)
@@ -153,24 +143,23 @@ module FunnelHashingSpec {
     var l := 0;
     while l < |t.levels|
       invariant 0 <= l <= |t.levels|
-      invariant forall prev :: 0 <= prev < l ==>
-        forall idx :: 0 <= idx < |t.levels[prev]| ==> !SlotHasKey(t.levels[prev][idx], k)
+      invariant forall prev, b, off ::
+        0 <= prev < l && 0 <= b < |t.levels[prev]| && 0 <= off < t.beta ==>
+        !SlotHasKey(t.levels[prev][b][off], k)
       decreases |t.levels| - l
     {
-      var start := BucketStart(t, l, k);
+      var b := BucketIdx(l, |t.levels[l]|, k);
       var off := 0;
       while off < t.beta
         invariant 0 <= off <= t.beta
-        invariant forall p :: 0 <= p < off ==> !SlotHasKey(t.levels[l][start + p], k)
+        invariant forall p :: 0 <= p < off ==> !SlotHasKey(t.levels[l][b][p], k)
         decreases t.beta - off
       {
-        var slot := t.levels[l][start + off];
+        var slot := t.levels[l][b][off];
         if slot.Occupied? && slot.key == k {
           return Some(slot.val);
         }
         if slot.Empty? {
-          // By Bucket-Prefix-Packing, all slots in this bucket at >= off are Empty.
-          // By PrefixFullness, k cannot exist in any level > l or in overflow.
           assert !BucketFullWithoutKey(t, l, k);
           return None;
         }
@@ -198,27 +187,27 @@ module FunnelHashingSpec {
   }
 
   // No-Reordering frame predicate: every previously occupied slot with key != k
-  // remains untouched at its exact same (level, idx) or overflow position.
+  // remains untouched at its exact same (level, bucket, offset) or overflow position.
   ghost predicate NoReorderingExceptKey(oldT: FunnelTable, newT: FunnelTable, k: int)
     requires WellFormed(oldT) && WellFormed(newT)
-    requires |oldT.levels| == |newT.levels| && |oldT.overflow| == |newT.overflow|
+    requires oldT.beta == newT.beta && |oldT.levels| == |newT.levels| && |oldT.overflow| == |newT.overflow|
     requires forall l :: 0 <= l < |oldT.levels| ==> |oldT.levels[l]| == |newT.levels[l]|
   {
-    (forall l, idx ::
-      (0 <= l < |oldT.levels| && 0 <= idx < |oldT.levels[l]| &&
-       oldT.levels[l][idx].Occupied? && oldT.levels[l][idx].key != k) ==>
-      newT.levels[l][idx] == oldT.levels[l][idx]) &&
-    (forall idx ::
-      (0 <= idx < |oldT.overflow| &&
-       oldT.overflow[idx].Occupied? && oldT.overflow[idx].key != k) ==>
-      newT.overflow[idx] == oldT.overflow[idx])
+    (forall l, b, off ::
+      (0 <= l < |oldT.levels| && 0 <= b < |oldT.levels[l]| && 0 <= off < oldT.beta &&
+       oldT.levels[l][b][off].Occupied? && oldT.levels[l][b][off].key != k) ==>
+      newT.levels[l][b][off] == oldT.levels[l][b][off]) &&
+    (forall oi ::
+      (0 <= oi < |oldT.overflow| &&
+       oldT.overflow[oi].Occupied? && oldT.overflow[oi].key != k) ==>
+      newT.overflow[oi] == oldT.overflow[oi])
   }
 
   // Verified Insert: inserts or updates (k, v) without ever moving any existing key.
   method Insert(t: FunnelTable, k: int, v: int) returns (t2: FunnelTable, ok: bool)
     requires Valid(t)
     ensures Valid(t2)
-    ensures |t2.levels| == |t.levels| && |t2.overflow| == |t.overflow|
+    ensures t2.beta == t.beta && |t2.levels| == |t.levels| && |t2.overflow| == |t.overflow|
     ensures forall l :: 0 <= l < |t.levels| ==> |t2.levels[l]| == |t.levels[l]|
     ensures NoReorderingExceptKey(t, t2, k)
     ensures ok ==> HasPair(t2, k, v)
@@ -228,23 +217,29 @@ module FunnelHashingSpec {
     while l < |t.levels|
       invariant 0 <= l <= |t.levels|
       invariant forall prev :: 0 <= prev < l ==> BucketFullWithoutKey(t, prev, k)
+      invariant forall prev, b, off ::
+        0 <= prev < l && 0 <= b < |t.levels[prev]| && 0 <= off < t.beta ==>
+        !SlotHasKey(t.levels[prev][b][off], k)
       decreases |t.levels| - l
     {
-      var start := BucketStart(t, l, k);
+      var b := BucketIdx(l, |t.levels[l]|, k);
       var off := 0;
       while off < t.beta
         invariant 0 <= off <= t.beta
         invariant forall p :: 0 <= p < off ==>
-          t.levels[l][start + p].Occupied? && t.levels[l][start + p].key != k
+          t.levels[l][b][p].Occupied? && t.levels[l][b][p].key != k
         decreases t.beta - off
       {
-        var idx := start + off;
-        var slot := t.levels[l][idx];
+        var slot := t.levels[l][b][off];
         if slot.Empty? || slot.key == k {
-          var newLevel := t.levels[l][idx := Occupied(k, v)];
+          if slot.Empty? {
+            assert !BucketFullWithoutKey(t, l, k);
+          }
+          var newBucket := t.levels[l][b][off := Occupied(k, v)];
+          var newLevel := t.levels[l][b := newBucket];
           var newLevels := t.levels[l := newLevel];
           t2 := FunnelTable(t.beta, newLevels, t.overflow);
-          assert t2.levels[l][idx] == Occupied(k, v);
+          assert t2.levels[l][b][off] == Occupied(k, v);
           return t2, true;
         }
         off := off + 1;
