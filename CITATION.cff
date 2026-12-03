@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+message: "If you use funnel-map, please cite the primary 2025 Funnel Hashing paper and the foundational open-addressing literature below."
+title: "funnel-map"
+version: "0.1.0"
+license: MIT
+references:
+  - type: article
+    title: "Optimal Bounds for Open Addressing Without Reordering"
+    authors:
+      - family-names: "Farach-Colton"
+        given-names: "Martin"
+      - family-names: "Krapivin"
+        given-names: "Andrew"
+      - family-names: "Kuszmaul"
+        given-names: "William"
+    year: 2025
+    url: "https://arxiv.org/abs/2501.02305"
+    notes: "Primary paper introducing Elastic Hashing and Funnel Hashing."
+  - type: article
+    title: "Uniform Hashing is Optimal"
+    authors:
+      - family-names: "Yao"
+        given-names: "Andrew Chi-Chih"
+    year: 1985
+    journal: "Journal of the ACM"
+    volume: 32
+    issue: 3
+    notes: "Foundational open-addressing lower bound conjecture refined by arXiv:2501.02305."
+  - type: book
+    title: "The Art of Computer Programming, Volume 3: Sorting and Searching"
+    authors:
+      - family-names: "Knuth"
+        given-names: "Donald E."
+    year: 1998
+    notes: "Foundational analysis of open addressing and linear probing."
+  - type: article
+    title: "Cuckoo Hashing"
+    authors:
+      - family-names: "Pagh"
+        given-names: "Rasmus"
+      - family-names: "Rodler"
+        given-names: "Flemming Friche"
+    year: 2004
+    journal: "Journal of Algorithms"
+    notes: "Classic O(1) worst-case lookup via key reordering (contrasted with no-reordering bounds)."

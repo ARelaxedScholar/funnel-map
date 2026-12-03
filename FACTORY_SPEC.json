@@ -1,0 +1,8 @@
+{
+  "slug": "funnel-map",
+  "crate": "funnel_map",
+  "arxiv_id": "2501.02305",
+  "arxiv_url": "https://arxiv.org/abs/2501.02305",
+  "title": "Optimal Bounds for Open Addressing Without Reordering (Funnel Hashing)",
+  "baseline": "Rust std::collections::HashMap (hashbrown) and CPython dict"
+}

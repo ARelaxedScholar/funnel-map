@@ -1,0 +1,79 @@
+{
+  "slug": "funnel-map",
+  "timestamp": "2026-12-03T22:08:24.654180+00:00",
+  "verdict": "PASS",
+  "blockers": 0,
+  "warnings": 1,
+  "findings": [
+    {
+      "severity": "WARNING",
+      "category": "RUST_SAFETY",
+      "file": "src/lib.rs",
+      "message": "Contains `unsafe` block; requires explicit soundness review."
+    },
+    {
+      "severity": "INFO",
+      "category": "ATTRIBUTION",
+      "file": "CITATION.cff",
+      "message": "Found 5 foundational prior-art works via OpenAlex; verify all relevant predecessors are cited."
+    }
+  ],
+  "refinement_boundary": "Dafny proves core invariants over discrete/exact types matching Rust.",
+  "prior_art": [
+    {
+      "title": "Tesseract: Real-Time Cryptocurrency Exchange Using Trusted Hardware",
+      "authors": [
+        "Iddo Bentov",
+        "Yan Ji",
+        "Fan Zhang",
+        "Lorenz Breidenbach",
+        "Philip Daian"
+      ],
+      "year": 2019,
+      "cited_by_count": 218,
+      "doi_or_url": "https://doi.org/10.1145/3319535.3363221"
+    },
+    {
+      "title": "Efficient admission control and routing for resilient communication networks",
+      "authors": [
+        "Michael Menth"
+      ],
+      "year": 2004,
+      "cited_by_count": 51,
+      "doi_or_url": "https://doi.org/10.25972/opus-846"
+    },
+    {
+      "title": "Co-lexicographically Ordering Automata and Regular Languages - Part I",
+      "authors": [
+        "Nicola Cotumaccio",
+        "Giovanna D\u2019Agostino",
+        "Alberto Policriti",
+        "Nicola Prezza"
+      ],
+      "year": 2023,
+      "cited_by_count": 42,
+      "doi_or_url": "https://doi.org/10.1145/3607471"
+    },
+    {
+      "title": "A Comprehensive Survey of Compression Algorithms for Language Models",
+      "authors": [
+        "Seungcheol Park",
+        "Jaehyeon Choi",
+        "Sojin Lee",
+        "U Kang"
+      ],
+      "year": 2026,
+      "cited_by_count": 34,
+      "doi_or_url": "https://doi.org/10.1145/3819816"
+    },
+    {
+      "title": "Autonomous Agents on Blockchains: Standards, Execution Models, and Trust Boundaries",
+      "authors": [
+        "Saad Alqithami"
+      ],
+      "year": 2026,
+      "cited_by_count": 29,
+      "doi_or_url": "https://doi.org/10.48550/arxiv.2601.04583"
+    }
+  ]
+}

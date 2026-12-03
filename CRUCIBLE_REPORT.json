@@ -1,0 +1,58 @@
+{
+  "slug": "funnel-map",
+  "timestamp": "2026-12-03T22:08:47.269945+00:00",
+  "steps": [
+    {
+      "name": "alignment_audit",
+      "command": [
+        "theorem-factory",
+        "audit",
+        "--slug",
+        "funnel-map"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "output_tail": "verdict=PASS blockers=0 warnings=1 | Dafny proves core invariants over discrete/exact types matching Rust."
+    },
+    {
+      "name": "cargo_clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "output_tail": "Checking funnel-map v0.1.0 (/home/user/Documents/theorem-factory/staging/funnel-map)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s"
+    },
+    {
+      "name": "cargo_test_release",
+      "command": [
+        "cargo",
+        "test",
+        "--release"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "output_tail": "running 2 tests\ntest tests::high_density_load_factor_and_invariants ... ok\ntest tests::differential_equivalence_with_std_hashmap ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n   Compiling funnel-map v0.1.0 (/home/user/Documents/theorem-factory/staging/funnel-map)\n    Finished `release` profile [optimized] target(s) in 0.61s\n     Running unittests src/lib.rs (target/release/deps/funnel_map-65d9562001c0eb61)\n   Doc-tests funnel_map"
+    },
+    {
+      "name": "cargo_bench",
+      "command": [
+        "cargo",
+        "bench",
+        "--bench",
+        "baseline",
+        "--",
+        "--noplot"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "output_tail": "Found 15 outliers among 100 measurements (15.00%)\n  4 (4.00%) high mild\n  11 (11.00%) high severe\n\nstd_hashmap_lookup_270k time:   [202.33 \u00b5s 206.09 \u00b5s 210.26 \u00b5s]\nFound 6 outliers among 100 measurements (6.00%)\n  3 (3.00%) high mild\n  3 (3.00%) high severe\n\n\n   Compiling funnel-map v0.1.0 (/home/user/Documents/theorem-factory/staging/funnel-map)\n    Finished `bench` profile [optimized] target(s) in 1.62s\n     Running benches/baseline.rs (target/release/deps/baseline-3017af926e9e7f36)\nGnuplot not found, using plotters backend\n\n[MEMORY @ 270000 items] FunnelMap: 4.86 MB (load=90.0%, overflow=6459) | std::HashMap: 8.50 MB (524288 buckets) | RAM saved: 42.8%\n\nBenchmarking funnel_map_lookup_270k\nBenchmarking funnel_map_lookup_270k: Warming up for 3.0000 s\nBenchmarking funnel_map_lookup_270k: Collecting 100 samples in estimated 6.1813 s (15k iterations)\nBenchmarking funnel_map_lookup_270k: Analyzing\nBenchmarking std_hashmap_lookup_270k\nBenchmarking std_hashmap_lookup_270k: Warming up for 3.0000 s\nBenchmarking std_hashmap_lookup_270k: Collecting 100 samples in estimated 5.6250 s (25k iterations)\nBenchmarking std_hashmap_lookup_270k: Analyzing"
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,27 @@
+[package]
+name = "funnel-map"
+version = "0.1.0"
+edition = "2021"
+description = "Dafny-verified Funnel Hashing (arXiv:2501.02305) — high-density open-addressing hash map without key reordering"
+license = "MIT"
+keywords = ["hash-table", "funnel-hashing", "dafny", "data-structures", "algorithms"]
+categories = ["data-structures", "algorithms"]
+
+[lib]
+name = "funnel_map"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"], optional = true }
+
+[features]
+default = []
+python = ["dep:pyo3"]
+
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+proptest = "1.5"
+
+[[bench]]
+name = "baseline"
+harness = false
