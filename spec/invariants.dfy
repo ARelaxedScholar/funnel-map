@@ -203,6 +203,107 @@ module FunnelHashingSpec {
       newT.overflow[oi] == oldT.overflow[oi])
   }
 
+  lemma PreserveValidOnLevelUpdate(
+    t: FunnelTable,
+    t2: FunnelTable,
+    l: nat,
+    b: nat,
+    off: nat,
+    k: int,
+    v: int
+  )
+    requires Valid(t)
+    requires l < |t.levels| && b < |t.levels[l]| && off < t.beta
+    requires b == BucketIdx(l, |t.levels[l]|, k)
+    requires t.levels[l][b][off].Empty? || t.levels[l][b][off].key == k
+    requires forall prev :: 0 <= prev < l ==> BucketFullWithoutKey(t, prev, k)
+    requires forall prev, pb, po ::
+      0 <= prev < l && 0 <= pb < |t.levels[prev]| && 0 <= po < t.beta ==>
+      !SlotHasKey(t.levels[prev][pb][po], k)
+    requires forall p :: 0 <= p < off ==>
+      t.levels[l][b][p].Occupied? && t.levels[l][b][p].key != k
+    requires t2 == FunnelTable(
+      t.beta,
+      t.levels[l := t.levels[l][b := t.levels[l][b][off := Occupied(k, v)]]],
+      t.overflow
+    )
+    ensures Valid(t2)
+  {
+    assert WellFormed(t2);
+    assert CorrectBucketPlacement(t2);
+    if t.levels[l][b][off].Empty? {
+      assert !BucketFullWithoutKey(t, l, k);
+    }
+    assert KeyUniqueness(t2);
+    forall j, jb, jo |
+      0 <= j < |t2.levels| && 0 <= jb < |t2.levels[j]| && 0 <= jo < t2.beta &&
+      t2.levels[j][jb][jo].Occupied?
+      ensures forall i :: 0 <= i < j ==> BucketFullWithoutKey(t2, i, t2.levels[j][jb][jo].key)
+    {
+      var key := t2.levels[j][jb][jo].key;
+      forall i | 0 <= i < j
+        ensures BucketFullWithoutKey(t2, i, key)
+      {
+        if j == l && jb == b && jo == off {
+          assert BucketFullWithoutKey(t, i, k);
+        } else {
+          assert BucketFullWithoutKey(t, i, key);
+        }
+      }
+    }
+    forall idx | 0 <= idx < |t2.overflow| && t2.overflow[idx].Occupied?
+      ensures forall i :: 0 <= i < |t2.levels| ==> BucketFullWithoutKey(t2, i, t2.overflow[idx].key)
+    {
+      var key := t2.overflow[idx].key;
+      forall i | 0 <= i < |t2.levels|
+        ensures BucketFullWithoutKey(t2, i, key)
+      {
+        assert BucketFullWithoutKey(t, i, key);
+      }
+    }
+    assert PrefixFullness(t2);
+  }
+
+  lemma PreserveValidOnOverflowUpdate(t: FunnelTable, t2: FunnelTable, oi: nat, k: int, v: int)
+    requires Valid(t)
+    requires oi < |t.overflow|
+    requires t.overflow[oi].Empty? || t.overflow[oi].key == k
+    requires forall prev :: 0 <= prev < |t.levels| ==> BucketFullWithoutKey(t, prev, k)
+    requires forall prev, b, off ::
+      0 <= prev < |t.levels| && 0 <= b < |t.levels[prev]| && 0 <= off < t.beta ==>
+      !SlotHasKey(t.levels[prev][b][off], k)
+    requires forall p :: 0 <= p < oi ==> t.overflow[p].Occupied? && t.overflow[p].key != k
+    requires t2 == FunnelTable(t.beta, t.levels, t.overflow[oi := Occupied(k, v)])
+    ensures Valid(t2)
+  {
+    assert WellFormed(t2);
+    assert CorrectBucketPlacement(t2);
+    assert KeyUniqueness(t2);
+    forall j, b, off |
+      0 <= j < |t2.levels| && 0 <= b < |t2.levels[j]| && 0 <= off < t2.beta &&
+      t2.levels[j][b][off].Occupied?
+      ensures forall i :: 0 <= i < j ==> BucketFullWithoutKey(t2, i, t2.levels[j][b][off].key)
+    {
+      var key := t2.levels[j][b][off].key;
+      forall i | 0 <= i < j
+        ensures BucketFullWithoutKey(t2, i, key)
+      {
+        assert BucketFullWithoutKey(t, i, key);
+      }
+    }
+    forall idx | 0 <= idx < |t2.overflow| && t2.overflow[idx].Occupied?
+      ensures forall i :: 0 <= i < |t2.levels| ==> BucketFullWithoutKey(t2, i, t2.overflow[idx].key)
+    {
+      var key := t2.overflow[idx].key;
+      forall i | 0 <= i < |t2.levels|
+        ensures BucketFullWithoutKey(t2, i, key)
+      {
+        assert BucketFullWithoutKey(t, i, key);
+      }
+    }
+    assert PrefixFullness(t2);
+  }
+
   // Verified Insert: inserts or updates (k, v) without ever moving any existing key.
   method Insert(t: FunnelTable, k: int, v: int) returns (t2: FunnelTable, ok: bool)
     requires Valid(t)
@@ -232,13 +333,11 @@ module FunnelHashingSpec {
       {
         var slot := t.levels[l][b][off];
         if slot.Empty? || slot.key == k {
-          if slot.Empty? {
-            assert !BucketFullWithoutKey(t, l, k);
-          }
           var newBucket := t.levels[l][b][off := Occupied(k, v)];
           var newLevel := t.levels[l][b := newBucket];
           var newLevels := t.levels[l := newLevel];
           t2 := FunnelTable(t.beta, newLevels, t.overflow);
+          PreserveValidOnLevelUpdate(t, t2, l, b, off, k, v);
           assert t2.levels[l][b][off] == Occupied(k, v);
           return t2, true;
         }
@@ -258,6 +357,7 @@ module FunnelHashingSpec {
       if slot.Empty? || slot.key == k {
         var newOverflow := t.overflow[oi := Occupied(k, v)];
         t2 := FunnelTable(t.beta, t.levels, newOverflow);
+        PreserveValidOnOverflowUpdate(t, t2, oi, k, v);
         assert t2.overflow[oi] == Occupied(k, v);
         return t2, true;
       }
