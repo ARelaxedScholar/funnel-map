@@ -4,8 +4,12 @@ version = "0.1.0"
 edition = "2021"
 description = "Dafny-verified Funnel Hashing (arXiv:2501.02305) — high-density open-addressing hash map without key reordering"
 license = "MIT"
+readme = "README.md"
+repository = "https://github.com/ARelaxedScholar/funnel-map"
+homepage = "https://github.com/ARelaxedScholar/funnel-map"
 keywords = ["hash-table", "funnel-hashing", "dafny", "data-structures", "algorithms"]
 categories = ["data-structures", "algorithms"]
+exclude = ["CRUCIBLE_REPORT.json", "AUDIT_REPORT.json", "FACTORY_SPEC.json", "python/", "tests/", "pyproject.toml", ".github/"]
 
 [lib]
 name = "funnel_map"
